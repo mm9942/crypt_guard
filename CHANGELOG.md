@@ -74,8 +74,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
     32-byte root key via `prf32`; the scheme id is part of every key and of the
     AAD of every layer. `seal`/`open` take a `CascadeNonce` (`Counter` for
     session frames, `Stream` for file chunks, same layout as `pq_stream`);
-    `seal_once` consumes the `Cascade` and derives the nonce from the key, so
-    one key can never seal two messages. In-place variants avoid copies.
+    `seal_once` consumes the `Cascade` instance and derives the nonce from
+    the key. Callers must not recreate a one-shot instance with the same
+    root key and domain for another sealing operation under the same scheme.
+    In-place variants avoid copies.
   - `seal_random`/`open_random`: random 192-bit nonce per value (`TryOsRng`),
     for stored values.
   - `MAXIMAL_SUITE` (`MlKem1024P384`, `Shake256`, `XChaCha20Poly1305`),
@@ -105,6 +107,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
   (upstream `polyval` 0.6.2); the root key and the layer keys are unaffected.
 
 ### Changed
+- **ZIP API compatibility:** With `zip` or `legacy-pqclean`, the ZIP 9
+  upgrade changes the dependency types in the existing public `ZipManager`
+  API. Callers using ZIP 2's `ZipError`, `ZipWriter` or file options
+  must migrate those types; this is not an additive API change.
 - `OpSet::READ_PUBLIC` (and `ALL`) now include `DescribeLifecycle`; grants
   built from `OpKind::Describe` alone must add `OpKind::DescribeLifecycle`.
 - `sha3` is built with its `zeroize` feature, so hash state that absorbed
@@ -122,8 +128,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
     and SUID/SGID handling in `extract`), and with it `zstd 0.14.3` /
     `zstd-safe 8.2.0` (RUSTSEC-2026-0391/0398/0403). `ZipFile::name` now
     returns a `Result`; the archive tests were adapted.
-  - Lockfile-only: `tokio 1.54.1` (RUSTSEC-2026-0386, `AsyncFd` I/O safety),
-    `ctutils 0.4.7` (RUSTSEC-2026-0385), `zstd-sys 2.1.2` (RUSTSEC-2026-0410).
+  - `tokio >= 1.53.3` on the 1.x line for direct service/transport
+    dependencies and tests (RUSTSEC-2026-0386); workspace and fuzz
+    lockfiles resolve to 1.54.1.
+  - Lockfile-only: `ctutils 0.4.7` (RUSTSEC-2026-0385) and
+    `zstd-sys 2.1.2` (RUSTSEC-2026-0410).
+  - Removed the unused, unmaintained `chrono` dependency (RUSTSEC-2026-0543).
 - **Open:** `crypto-bigint 0.5` is still reachable through `hpke 0.13` →
   `p256/p384 0.13`, used by the classical DHKEM suites of the RFC 9180
   wrapper. RUSTSEC-2026-0387 is accepted in `deny.toml` for that path only;

@@ -122,6 +122,12 @@ crypt_guard = {{ path = "{path}", default-features = {default_features}, feature
     )
     .expect("failed to write compile-fail Cargo.toml");
 
+    // The fixture is a separate workspace: without this seed, cargo check
+    // can select different dependency versions from the repository build.
+    // Let Cargo add the fixture package to the copied lockfile offline.
+    fs::copy(manifest_dir.join("Cargo.lock"), work_dir.join("Cargo.lock"))
+        .expect("failed to seed compile-fail Cargo.lock");
+
     work_dir
 }
 
