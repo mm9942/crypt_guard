@@ -14,6 +14,15 @@ post-quantum extension), and it signs data with **ML-DSA** and **SLH-DSA**
 key-management service (**KMS**: a component that generates and holds private
 keys for other services, so those services never touch raw key material).
 
+> **Pure Rust, with one exception.** `crypt_guard`, `crypt_guard_core`,
+> `crypt_guard_service` and `crypt_guard_hyper` contain no C code. The
+> separate, unpublished workspace crate
+> [`crypt_guard_tls`](crates/tls/README.md) (post-quantum TLS transport) uses
+> rustls with the aws-lc-rs provider and therefore needs a C compiler. It is
+> not a feature of `crypt_guard` and is never part of its build
+> (`scripts/check_dep_gates.sh` checks this; reasons in
+> `docs/decisions/DEC-102-tls-crate-and-aws-lc-exception.md`).
+
 This guide is written for someone who has never used CryptGuard before. It
 tells you which API to reach for, how to add the crate, and gives a
 copy-pasteable example for every common task. Every example on this page is

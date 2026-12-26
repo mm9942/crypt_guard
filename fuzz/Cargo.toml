@@ -12,6 +12,8 @@ libfuzzer-sys = "0.4"
 crypt_guard = { path = "..", features = ["hyper"] }
 crypt_guard_service = { path = "../crates/service", features = ["buffer"] }
 crypt_guard_hyper = { path = "../crates/hyper" }
+# Needs a C compiler (aws-lc-rs), see docs/decisions/DEC-102.
+crypt_guard_tls = { path = "../crates/tls" }
 
 # Stand-alone: not a member of the main workspace.
 [workspace]
@@ -50,6 +52,34 @@ bench = false
 [[bin]]
 name = "rfc9180_keys"
 path = "fuzz_targets/rfc9180_keys.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "tls_proof_client_hello"
+path = "fuzz_targets/tls_proof_client_hello.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "tls_proof_server_hello"
+path = "fuzz_targets/tls_proof_server_hello.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "tls_proof_client_finish"
+path = "fuzz_targets/tls_proof_client_finish.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "tls_proof_server_accept"
+path = "fuzz_targets/tls_proof_server_accept.rs"
 test = false
 doc = false
 bench = false
