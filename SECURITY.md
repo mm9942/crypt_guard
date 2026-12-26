@@ -26,8 +26,11 @@ Modules marked `// Panic-freedom contract: see SECURITY.md` follow these rules:
   denies `clippy::unwrap_used` and `clippy::expect_used` outside of tests.
 - Every length, parse and decoding failure is returned as a typed error.
 - Entropy failures are returned as errors on the `TryOsRng` paths
-  (`pq_hpke::generate_recipient_seed`, `MlDsa*Impl::generate_seed`,
-  `try_keypair`, `sign_with_context`).
+  (`MlDsa*Impl::generate_seed`, `try_keypair`, `sign_with_context`).
+- `pq_hpke::generate_recipient_seed` does not use `TryOsRng`: it calls the
+  fallible `try_fill_bytes` of `rand::rngs::OsRng` (`rand` 0.8) and returns
+  `pq_hpke::Error::InternalInvariant` if the OS entropy source fails. It does
+  not panic either, but the error is not a dedicated randomness error.
 - Entropy failures are also returned as errors by `sharing::split`,
   `pq_stream::random_prefix` and the content-key / throwaway-seed draws of
   `pq_multi::seal_multi` / `dummy_wrap`.
@@ -84,7 +87,7 @@ Known, documented exceptions:
   wipe never runs for the long-lived instance (only for the temporary clone
   that `finalize_reset` consumes), and the PMULL backend has no wipe at all
   (an upstream TODO). This is an upstream limitation; it is accepted and
-  tracked as open point 12 of the cipher-suite contract.
+  stays listed here as an open point until `polyval` wipes these backends.
 
 ## Dependency and audit status
 
@@ -101,4 +104,11 @@ Known, documented exceptions:
   wrapper use. The hybrid PQ KEMs of `pq_hpke` use `p256`/`p384 0.14`
   (`crypto-bigint 0.7`) and are not affected. The path disappears with the
   `hpke 0.15` migration (see CHANGELOG "Unreleased").
-- Fuzz targets for every parser live in `fuzz/`.
+- Fuzz targets live in `fuzz/` (see `fuzz/README.md` for what each covers):
+  the `CGH3` envelope and the key parsers of `pq_hpke`, the RFC 9180 key
+  parsers, the KMS HTTP codec and in-memory decrypt path, `sharing`
+  (`Share::from_bytes`, `combine`), `pq_stream` decryption, the open paths of
+  `pq_cascade` and the open paths of `pq_multi`. Not every parser has a
+  target: the `cgv2-compat` `protocol` header/envelope parsers and the signature and
+  key newtypes have none. CI only compiles the targets; no fuzzing campaign
+  with a recorded duration is claimed.

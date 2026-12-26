@@ -16,7 +16,9 @@
 #![cfg(feature = "ml-dsa-backend")]
 
 use crypt_guard::error::CryptError;
-use crypt_guard::pq_hpke::{derive_recipient_key_pair, Kem, DEFAULT_SUITE};
+use crypt_guard::pq_hpke::{
+    derive_recipient_key_pair, Kem, RecipientPrivateKey, RecipientPublicKey, DEFAULT_SUITE,
+};
 use crypt_guard::sign::ml_dsa::{
     MlDsa44Impl, MlDsa65Impl, MlDsa87Impl, MlDsaSignature, MlDsaSigningKey, ML_DSA_SEED_LEN,
 };
@@ -32,6 +34,67 @@ const VECTORS: &str = include_str!("../crates/core/tests/vectors/ml-dsa-lamps-ex
 const FP_44: &str = "2950eb4f6a741f228cf54daab5adbdf5362dc5a0abd78817ce856c2d06f653be";
 const FP_65: &str = "f84c7bf60586286f94089fcf7bb5e24e43f36adf614f8df7e51c5f8204d792e7";
 const FP_87: &str = "6a272a2da6395d538441c1ded8da8ad0687c9457ad23119f18919b7981f8d379";
+
+const HPKE_PQ_VECTORS: &str =
+    include_str!("../crates/core/tests/vectors/hpke-pq-draft-05-test-vectors.json");
+
+/// Known answers for `RecipientPublicKey::fingerprint`, one per PQ HPKE KEM.
+///
+/// Input: the recipient public key `pkRm` of the first vector with that
+/// `kem_id` in the pinned `hpke-pq-draft-05-test-vectors.json` (the file is
+/// listed in `SHA256SUMS`). Expected value: computed outside this crate with
+/// CPython's `hashlib`, never by the code under test:
+///
+/// ```text
+/// import hashlib, json, struct
+/// for v in json.load(open("hpke-pq-draft-05-test-vectors.json")):
+///     pk = bytes.fromhex(v["pkRm"])
+///     print(hex(v["kem_id"]), hashlib.sha3_256(
+///         b"crypt_guard/v3/fingerprint/pq-hpke" + b"\0"
+///         + struct.pack(">HI", v["kem_id"], len(pk)) + pk).hexdigest())
+/// ```
+///
+/// Columns: KEM, public key length, whether the vector's `skRm` is the seed
+/// form that `RecipientPrivateKey::public_key` can expand (hybrids only),
+/// fingerprint.
+const PQ_HPKE_FINGERPRINTS: [(Kem, usize, bool, &str); 6] = [
+    (
+        Kem::MlKem512,
+        800,
+        false,
+        "d277d0644acf02b45980b6c568ea934e56bf613a581ddbb04533182d4dfeb345",
+    ),
+    (
+        Kem::MlKem768,
+        1184,
+        false,
+        "fcfa736ca0e5d7b626e9d54762be471e9292179f62b83f5c092295af77d24164",
+    ),
+    (
+        Kem::MlKem1024,
+        1568,
+        false,
+        "ef8d27fdade1e1fdc6bce21adff9ca7c961308de8c6bc2dec763c42a56054986",
+    ),
+    (
+        Kem::MlKem768P256,
+        1249,
+        true,
+        "3e359e4e5b07bc71bc87d525a49c3a24fb48e3e01827cd932be52478943e01db",
+    ),
+    (
+        Kem::MlKem768X25519,
+        1216,
+        true,
+        "6d60bbf04878bac0b97eddf21b30b714614856fb5d2d769065f72a82315634b3",
+    ),
+    (
+        Kem::MlKem1024P384,
+        1665,
+        true,
+        "484d614b3213d510dfd1fc1ecb8dabaa81f782d02abb5c7bc9c609b62581ff2e",
+    ),
+];
 
 struct Lamps {
     seed: Vec<u8>,
@@ -245,5 +308,41 @@ fn recipient_public_key_fingerprint_binds_kem_and_bytes() -> TestResult {
     assert_ne!(other_kem.public_key().fingerprint(), pk.fingerprint());
     let other_seed = derive_recipient_key_pair(DEFAULT_SUITE.kem(), &[10u8; 32])?;
     assert_ne!(other_seed.public_key().fingerprint(), pk.fingerprint());
+    Ok(())
+}
+
+#[test]
+fn recipient_public_key_fingerprint_matches_independent_python_kats() -> TestResult {
+    let vectors: serde_json::Value = serde_json::from_str(HPKE_PQ_VECTORS)?;
+    let vectors = vectors.as_array().ok_or("vector file is not an array")?;
+    assert_eq!(DEFAULT_SUITE.kem(), Kem::MlKem1024P384);
+
+    for (kem, pk_len, seed_expands, expected) in PQ_HPKE_FINGERPRINTS {
+        let vector = vectors
+            .iter()
+            .find(|v| v.get("kem_id").and_then(serde_json::Value::as_u64) == Some(kem.id().into()))
+            .ok_or("no vector for this KEM")?;
+        let field = |name: &str| -> Result<Vec<u8>, Box<dyn std::error::Error>> {
+            let text = vector
+                .get(name)
+                .and_then(serde_json::Value::as_str)
+                .ok_or("missing vector field")?;
+            Ok(hex::decode(text)?)
+        };
+
+        // The published public key bytes, parsed.
+        let pk_bytes = field("pkRm")?;
+        assert_eq!(pk_bytes.len(), pk_len);
+        let pk = RecipientPublicKey::from_bytes(kem, &pk_bytes)?;
+        assert_eq!(hex::encode(pk.fingerprint()), expected, "{kem:?}");
+
+        // The same key expanded from the vector's seed (hybrid KEMs).
+        if seed_expands {
+            let sk = RecipientPrivateKey::from_seed_bytes(kem, &field("skRm")?)?;
+            let derived = sk.public_key()?;
+            assert_eq!(derived.as_bytes(), pk_bytes.as_slice());
+            assert_eq!(hex::encode(derived.fingerprint()), expected, "{kem:?}");
+        }
+    }
     Ok(())
 }

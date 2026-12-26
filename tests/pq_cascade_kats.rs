@@ -6,7 +6,10 @@
 //! additive 3.2.0 cascade API against an **independent** implementation:
 //! - Part A, known answers: every vector in
 //!   `crates/core/tests/vectors/pq-cascade-kats.json` was produced by the Python
-//!   reference model of Anhang A of the comnet `cipher-suite-contract.md`
+//!   reference model of the cipher-suite contract of the consuming messenger
+//!   project (its Annex A; the contract is a design document kept outside this
+//!   repository, the model is vendored as
+//!   `crates/core/tests/vectors/pq_cascade_ref.py`)
 //!   (`python3 -I`, `hashlib.shake_256` plus `cryptography`'s `AESGCMSIV` and
 //!   `ChaCha20Poly1305`, XChaCha20-Poly1305 checked against
 //!   draft-irtf-cfrg-xchacha-03 A.3.1). They cover all four schemes in counter,

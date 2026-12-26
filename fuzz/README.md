@@ -1,6 +1,9 @@
 # Fuzz targets
 
-Coverage-guided fuzzing of every parser that accepts untrusted input.
+Coverage-guided fuzzing of the parsers and open paths that accept untrusted
+input (see the table for what each target covers). The targets are compiled
+in CI; no fuzzing campaign with a recorded duration or corpus is part of this
+repository, so they show absence of panics only as far as you run them.
 Requires a nightly toolchain and `cargo install cargo-fuzz`.
 
 ```sh
@@ -10,6 +13,10 @@ cargo +nightly fuzz run pq_hpke_keys
 cargo +nightly fuzz run rfc9180_keys
 cargo +nightly fuzz run kms_codec
 cargo +nightly fuzz run kms_decrypt
+cargo +nightly fuzz run sharing_shares
+cargo +nightly fuzz run pq_stream_decrypt
+cargo +nightly fuzz run pq_cascade_open
+cargo +nightly fuzz run pq_multi_open
 ```
 
 | Target | Exercises |
@@ -19,6 +26,10 @@ cargo +nightly fuzz run kms_decrypt
 | `rfc9180_keys` | `PublicKey`, `PrivateKey` and `EncapsulatedKey::from_bytes` for all five DHKEMs |
 | `kms_codec` | `FrameReader` and `decode_request` for all 14 routes |
 | `kms_decrypt` | `InMemoryProvider` decrypt/unwrap with arbitrary `CGKC` frames |
+| `sharing_shares` | `Share::from_bytes`/`to_bytes` round trip, share commitments, `combine` on arbitrary share sets |
+| `pq_stream_decrypt` | `StreamDecryptor` on arbitrary chunks (poisoning), seal/open round trip, bit flips, truncation and reordering |
+| `pq_cascade_open` | `open_random`, `Cascade::open`/`open_once` and their in-place variants for all four schemes, `open_envelope` on arbitrary `CGH3` envelopes |
+| `pq_multi_open` | `open_multi` and `open_multi_cascade` with arbitrary and patched wraps, bodies and recipient-set hashes |
 
 The targets compile on stable (`cargo check --manifest-path fuzz/Cargo.toml`),
 which CI uses to keep them from rotting; running them needs nightly.
