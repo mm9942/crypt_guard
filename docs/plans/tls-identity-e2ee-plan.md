@@ -1005,6 +1005,42 @@ root key (32 bytes: an epoch key, or a local key from a keystore)
 - Same version number as the workspace, but not published (see the top);
   nothing is tagged, released or merged by this work.
 
+### 8.1 One suite: configurable, extensible, explained
+
+The new crates follow the way CryptGuard already works and is documented.
+This is a requirement on the same level as the wire formats:
+
+- **Configurable.** Every value a deployment may need to choose is a named,
+  validated setting with a safe default: suites, labels and domains, limits,
+  deadlines, freshness policy, list ages, epoch policy. A preset gives a
+  working configuration in one call; every preset can be opened and changed
+  field by field. Invalid combinations are refused when the configuration is
+  built, with an error that says what to change.
+- **Extensible by the user.** Wherever a deployment may bring its own part,
+  there is a small trait with a ready-made implementation next to it and a
+  documented contract: signing (in process or in a key service), peer and
+  membership checks, trust and revocation stores, key storage, roster and
+  epoch storage, carriers, proof layouts. A user can implement the trait
+  without reading the crate's internals; the documentation of each trait
+  says what an implementation must guarantee and what goes wrong if it does
+  not.
+- **Provided, not left as an exercise.** For each task the README names
+  ("pin a peer", "add a device", "revoke a device", "seal for a group",
+  "rotate after a revocation", "encrypt stored data") there is a function or
+  type that does it completely, and a compiled example.
+- **Explained in the README, in the existing style.** The top-level README
+  keeps its structure ("Which API do I need?", installation and features,
+  quick start, recipes, error handling) and gains entries for the new
+  crates in each of those places; each crate has its own README with: what
+  it is for in plain words, a quick start, one recipe per task, every
+  setting with its meaning and default, how to extend it, what it does not
+  protect against, and the sentence that no external review has taken
+  place. README code is compiled as doc tests, as it is today.
+- **Errors help.** Error messages say what failed locally and what to check,
+  without revealing secrets and without telling a remote peer the reason.
+- **Nothing existing changes.** The existing recipes, features and defaults
+  stay as they are; the new parts are additions.
+
 ## 9. Order of work
 
 1. Finish PR #25 (build fixes, documentation corrections, missing vectors
