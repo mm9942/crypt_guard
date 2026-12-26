@@ -1108,7 +1108,9 @@ together.
   pinned with `=` and their bumps are reviewed in the PR it opens.
 - `Cargo.lock` is committed so CI is reproducible and transitive advisories
   are visible.
-- Fuzz targets for every parser live in `fuzz/` (`cargo +nightly fuzz run …`).
+- Fuzz targets for the envelope, key, KMS codec, secret-sharing, stream,
+  cascade and multi-recipient parsers live in `fuzz/`
+  (`cargo +nightly fuzz run …`; coverage and gaps are listed in `SECURITY.md`).
 
 ## Releasing
 

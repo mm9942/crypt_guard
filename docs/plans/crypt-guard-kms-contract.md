@@ -338,7 +338,7 @@ Additions to the route table (hyper crate, additive):
 | Route | Purpose |
 |---|---|
 | `GET /v1/keys/{ns}` | list key metadata of a namespace (needs `describe`) |
-| `GET /v1/keys/{ns}/{id}@{v}/lifecycle` | PR #24's `DescribeLifecycle` |
+| `GET /v1/keys/{ns}/{id}@{v}/lifecycle` | PR #25's `DescribeLifecycle` |
 | `POST /v1/keys/{ns}/{id}:seal-multi`, `:stream-encrypt`, `:stream-decrypt`, `:derive` | §3.4 operations |
 | `GET /v1/public/{ns}` | **public-key directory**: `SignedPublicBundle` = `wire(entries) ‖ ML-DSA-87 signature` by the partition's directory key, with `issued_at`, `expires_at`, `generation`; anonymous when the partition sets `public_directory = true` |
 | `GET /healthz` | readiness (internal listener only) |
@@ -509,7 +509,7 @@ Versions seen on crates.io on 2026-11-01: `keyring 4.2.0` (Harwness uses
    external witness (`SignedPublicBundle.generation` published to clients
    already gives a weak witness). Same residual risk as comnet DEC-022.
 6. **Service-crate change** `SeedProvider<S: SeedStore>`: must be checked
-   with `cargo semver-checks` (PR #24 adds that gate); `InMemoryProvider`
+   with `cargo semver-checks` (PR #25 adds that gate); `InMemoryProvider`
    stays a type alias with identical behaviour.
 7. **Windows peer identity** (`SIO_AF_UNIX_GETPEERPID` is undocumented on
    some builds): fallback is loopback tokens only.

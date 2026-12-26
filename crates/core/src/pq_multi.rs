@@ -613,7 +613,9 @@ pub fn seal_multi_cascade(
 ///
 /// # Concurrency
 /// Pure function; callable from any thread.
-// The eight parameters are the contract signature (`cipher-suite-contract.md` 2.2.4).
+// The eight parameters are the signature fixed by the consuming messenger's
+// cipher-suite contract (section 2.2.4 of a design document kept outside this
+// repository); the construction itself is specified in the module docs above.
 #[allow(clippy::too_many_arguments)]
 pub fn open_multi_cascade(
     suite: Suite,

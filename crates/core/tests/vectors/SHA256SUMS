@@ -1,8 +1,14 @@
 # SHA-256 manifest for vendored HPKE and ML-DSA test vectors and the generated
-# pq_cascade known-answer vectors (python3 -I model of the cipher-suite contract).
+# pq_cascade known-answer vectors (python3 -I reference model, vendored next to
+# this file as pq_cascade_ref.py and pq_cascade_kats_gen.py).
+#
+# Only JSON vector files are listed: verify_provenance.sh rejects any other
+# entry. The two Python scripts are therefore not pinned here; the generator is
+# checked instead by regenerating pq-cascade-kats.json with it and comparing the
+# digest below.
 #
 # Format: <64 lowercase hexadecimal SHA-256 characters> *<basename>
 61fc662f01996cd06d713dacf5e133167bd309a1f329442d53f1e21a47b3ede6 *rfc9180-test-vectors.json
 35c59f4a0132e5631e50ac039d8ca3a72e99f5e92dfd94d45338d6ae243f613c *hpke-pq-draft-05-test-vectors.json
 669ba93a3fe13e10519c85e61e91aab0dfb375aa602a473d40d077ab45212253 *ml-dsa-lamps-example-keys.json
-1daa798df307500d6349a25b0958966814c8f263ae43b2044e1b215856053c50 *pq-cascade-kats.json
+6dc9419cc6afeee9a916151d45b62999a90243aee2bacd897018f11076b58eda *pq-cascade-kats.json

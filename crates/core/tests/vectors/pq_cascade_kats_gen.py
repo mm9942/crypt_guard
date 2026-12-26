@@ -1,10 +1,12 @@
 # Generator of pq-cascade-kats.json (known-answer vectors for crypt_guard's `pq_cascade`
 # and the cascade variant of `pq_multi`).
 #
-# The first part is the reference model of Anhang A of the comnet
-# docs/plans/cipher-suite-contract.md, unchanged (the same text as pq_cascade_ref.py);
-# the second part builds the vector set from it and cross-checks the numbers printed in
-# section 2.2.6 of the contract and the prf KAT of prf.rs before printing.
+# The first part is the reference model of Annex A ("Anhang A") of the cipher-suite
+# contract of the consuming messenger project, unchanged (the same text as
+# pq_cascade_ref.py). That contract is a design document kept outside this repository;
+# everything needed to reproduce the vectors is in this file. The second part builds
+# the vector set from the model and cross-checks the numbers printed in section 2.2.6
+# of the contract (repeated below) and the prf KAT of prf.rs before printing.
 #
 # Usage (needs Python 3 and the `cryptography` package; prints JSON on stdout):
 #   python3 -I pq_cascade_kats_gen.py > pq-cascade-kats.json
@@ -216,7 +218,7 @@ def negatives():
     return out
 
 doc = {
-    "source": "Reference model of Anhang A (docs/plans/cipher-suite-contract.md in the comnet repository), run with python3 -I; same text as crates/core/tests/vectors/pq_cascade_ref.py. Regenerate with that model; do not edit by hand.",
+    "source": "Reference model of Annex A (Anhang A) of the cipher-suite contract of the consuming messenger project, a design document kept outside this repository; run with python3 -I; same text as crates/core/tests/vectors/pq_cascade_ref.py. Regenerate with crates/core/tests/vectors/pq_cascade_kats_gen.py; do not edit by hand.",
     "contract_sections": ["2.2.3", "2.2.6", "Anhang A"],
     "format": "all binary values are lowercase hex; ct = AEAD output, |ct| = |pt| + 32; sealed = n24 || ct (random mode); domain_byte/n/index are decimal (n is a string to carry the full u64)",
     "labels": {
