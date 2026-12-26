@@ -57,6 +57,16 @@ jobs:
             args: cargo test -p crypt_guard --features service --verbose
           - name: facade-hyper
             args: cargo test -p crypt_guard --features hyper --verbose
+          # Post-quantum transport (rustls + aws-lc-rs; needs the C
+          # toolchain of the runner image, see docs/decisions/DEC-102).
+          # A missing vector file or checksum manifest fails these lanes
+          # (crates/tls/tests/vectors.rs); nothing has to be switched on.
+          - name: tls
+            args: cargo test -p crypt_guard_tls --all-features --verbose
+          - name: tls-no-tokio
+            args: cargo test -p crypt_guard_tls --verbose
+          - name: tls-example
+            args: cargo run -p crypt_guard_tls --example echo
 
     steps:
     - uses: actions/checkout@v4
@@ -109,5 +119,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v4
-    - name: Transport dependencies stay behind their features
+    - name: Transport and TLS dependencies stay behind their features
       run: ./scripts/check_dep_gates.sh
+    - name: The dependency gate fails closed
+      run: ./scripts/test_check_dep_gates.sh

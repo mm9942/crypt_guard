@@ -63,6 +63,9 @@ allow = [
     # `libbz2-rs-sys`, the pure-Rust bzip2 behind `zip`'s `bzip2` feature,
     # which the optional `zip` feature of `crypt_guard_core` uses.
     "bzip2-1.0.6",
+    # `crypt_guard_tls` (rustls, rustls-webpki, aws-lc-rs, aws-lc-sys,
+    # tokio-rustls, untrusted) needs no addition: their licence expressions
+    # are satisfied by ISC, Apache-2.0, MIT and BSD-3-Clause above.
 ]
 confidence-threshold = 0.9
 
@@ -73,9 +76,15 @@ multiple-versions = "warn"
 wildcards = "deny"
 highlight = "all"
 deny = [
-    # Never let a non-constant-time or unmaintained crypto crate sneak in.
-    { crate = "openssl", reason = "pure-Rust cryptography only" },
-    { crate = "ring", reason = "pure-Rust cryptography only" },
+    # No OpenSSL binding and no ring anywhere in the tree. The cryptographic
+    # core, the facade, the service and the hyper bridge are pure Rust. The
+    # one deliberate exception is `crypt_guard_tls`, which uses rustls with
+    # the aws-lc-rs provider (C and assembly, built by `aws-lc-sys`) because
+    # no pure-Rust provider offers the X25519MLKEM768 key exchange with a
+    # comparable review history; see docs/decisions/DEC-102. That exception
+    # covers aws-lc-rs/aws-lc-sys only: it is not a reason to allow these two.
+    { crate = "openssl", reason = "no OpenSSL binding; crypt_guard_tls uses rustls + aws-lc-rs only (DEC-102), everything else is pure Rust" },
+    { crate = "ring", reason = "not used; rustls is built with the aws-lc-rs provider only (DEC-102), everything else is pure Rust" },
 ]
 
 # Only crates.io; no git or alternative-registry dependencies.

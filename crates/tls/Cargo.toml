@@ -1,0 +1,59 @@
+[package]
+name = "crypt_guard_tls"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+# Declared minimum; rustls, aws-lc-rs and tokio-rustls need 1.71. The crate is
+# only built and tested with the current stable toolchain (see README).
+rust-version = "1.87"
+description = "Post-quantum transport for CryptGuard: TLS 1.3 with X25519MLKEM768 (rustls + aws-lc-rs) and a mutual ML-DSA-65 proof bound to the TLS exporter. Unreviewed, not published."
+readme = "README.md"
+# Not published and not released with the workspace until the maintainer
+# decides (docs/plans/tls-identity-e2ee-plan.md, DEC-102): the wire format is
+# unreviewed and must not fall under the 3.x stability promise yet.
+publish = false
+
+[package.metadata.release]
+release = false
+
+[features]
+default = []
+# Async driver over any `tokio::io::AsyncRead + AsyncWrite + Unpin`.
+tokio = ["dep:tokio", "dep:tokio-rustls"]
+
+[dependencies]
+# Ordinary minimum requirements, no exact pins (DEC-102): a library that pins
+# its TLS stack blocks security updates of the embedding program. 0.23.47 is
+# the first release with all 2026 rustls advisories fixed. `tls12` is
+# deliberately not enabled; the crate offers TLS 1.3 only either way.
+rustls = { version = "0.23.47", default-features = false, features = ["std", "aws_lc_rs"] }
+# ML-DSA-65 (stable API since 1.18), Ed25519 for the throwaway TLS key, and
+# the system random number generator. Needs a C compiler (DEC-102).
+aws-lc-rs = { version = "1.18", default-features = false, features = ["aws-lc-sys"] }
+zeroize = "1.8.1"
+tokio = { version = "1.53.3", optional = true, default-features = false, features = ["io-util", "time"] }
+tokio-rustls = { version = "0.26.4", optional = true, default-features = false }
+
+[dev-dependencies]
+# rustls itself plays the misconfigured peer in the negative tests. `tls12`
+# is enabled here on purpose: it builds a real TLS 1.2-only peer, and it
+# proves that this crate stays TLS 1.3-only even when an embedding program
+# switches the feature on (Cargo unifies features across the build).
+rustls = { version = "0.23.47", default-features = false, features = ["std", "aws_lc_rs", "tls12"] }
+serde_json = "=1.0.150"
+# A second, independent ML-DSA implementation (pure Rust), used only by
+# tests/mldsa_kat.rs to cross-check key derivation and signatures. Same
+# requirement and features as crates/core, so the test build changes nothing
+# for the other crates.
+ml-dsa = { version = "0.1.1", features = ["zeroize", "rand_core"] }
+tokio = { version = "1.53.3", features = ["macros", "rt", "io-util", "time", "net"] }
+
+[[example]]
+name = "echo"
+path = "examples/echo.rs"
+
+[[test]]
+name = "tokio_loopback"
+path = "tests/tokio_loopback.rs"
+required-features = ["tokio"]

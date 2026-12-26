@@ -13,6 +13,10 @@ cargo +nightly fuzz run pq_hpke_keys
 cargo +nightly fuzz run rfc9180_keys
 cargo +nightly fuzz run kms_codec
 cargo +nightly fuzz run kms_decrypt
+cargo +nightly fuzz run tls_proof_client_hello
+cargo +nightly fuzz run tls_proof_server_hello
+cargo +nightly fuzz run tls_proof_client_finish
+cargo +nightly fuzz run tls_proof_server_accept
 cargo +nightly fuzz run sharing_shares
 cargo +nightly fuzz run pq_stream_decrypt
 cargo +nightly fuzz run pq_cascade_open
@@ -26,6 +30,10 @@ cargo +nightly fuzz run pq_multi_open
 | `rfc9180_keys` | `PublicKey`, `PrivateKey` and `EncapsulatedKey::from_bytes` for all five DHKEMs |
 | `kms_codec` | `FrameReader` and `decode_request` for all 14 routes |
 | `kms_decrypt` | `InMemoryProvider` decrypt/unwrap with arbitrary `CGKC` frames |
+| `tls_proof_client_hello` | `crypt_guard_tls` `ClientHello::decode` and canonical re-encoding |
+| `tls_proof_server_hello` | `crypt_guard_tls` `ServerHello::decode` and canonical re-encoding |
+| `tls_proof_client_finish` | `crypt_guard_tls` `ClientFinish::decode` and canonical re-encoding |
+| `tls_proof_server_accept` | `crypt_guard_tls` `ServerAccept::decode` |
 | `sharing_shares` | `Share::from_bytes`/`to_bytes` round trip, share commitments, `combine` on arbitrary share sets |
 | `pq_stream_decrypt` | `StreamDecryptor` on arbitrary chunks (poisoning), seal/open round trip, bit flips, truncation and reordering |
 | `pq_cascade_open` | `open_random`, `Cascade::open`/`open_once` and their in-place variants for all four schemes, `open_envelope` on arbitrary `CGH3` envelopes |

@@ -10,6 +10,41 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 ## [Unreleased]
 
 ### Added
+- New workspace crate `crypt_guard_tls` (`crates/tls`, **not published, not
+  part of the facade, no external audit**): a post-quantum transport for two
+  endpoints that pin each other's key. TLS 1.3 with `X25519MLKEM768` as the
+  only key-exchange group (rustls with the aws-lc-rs provider, raw public
+  keys, no resumption, no tickets, no 0-RTT, ALPN required, all of it checked
+  again after the handshake), followed by a mutual ML-DSA-65 proof over a
+  transcript that contains the TLS exporter value of the session.
+  - `Profile` (explicit builder or `Profile::for_application`), `PeerId`,
+    `SeedSigner`, `PinnedPeers`, `Endpoint::{connect, accept}` over any
+    `Read + Write`, `Channel`; traits `ProofSigner` / `PeerVerifier` for own
+    key stores; sans-IO proof state machine in `crypt_guard_tls::proof`.
+  - Optional feature `tokio`: `connect_async` / `accept_async` with a
+    required timeout, `AsyncChannel`, `AsyncProofSigner`.
+  - Server-side replay cache with capacity and per-client quota, admission
+    hook before the server signs, cap on handshakes in progress.
+  - Wire format and transcript are byte-compatible with the public
+    `harw-node-transport` handshake when the profile uses its constants.
+  - This is the first crate of the workspace with a C dependency
+    (aws-lc-rs); see `docs/decisions/DEC-102-tls-crate-and-aws-lc-exception.md`.
+    The facade and the other crates stay pure Rust, and
+    `scripts/check_dep_gates.sh` enforces that.
+  - Four fuzz targets (`tls_proof_*`), one per proof message decoder.
+  - Hardening after an internal inspection (no external audit): a carrier
+    that accepts no bytes is an I/O error, not an internal one; `close`
+    fails if the closing message cannot be written; I/O errors of a channel
+    never carry a type of the TLS library; the async functions return the
+    real error when the closing message hangs; freshness values of zero or
+    beyond 24 hours (skew) / 30 days (replay window) are refused; replay
+    cache eviction per client is constant time; the TLS exporter value and
+    signed transcripts are wiped on drop (best effort); refused accepts no
+    longer touch the pending-handshake counter. ML-DSA-65 key derivation
+    and signatures are cross-checked in the tests against the pure-Rust
+    `ml-dsa` crate. No key file is kept in the repository any more.
+  - `scripts/check_dep_gates.sh` fails closed, checked by
+    `scripts/test_check_dep_gates.sh`.
 - ML-DSA (`MlDsa44Impl`, `MlDsa65Impl`, `MlDsa87Impl`), all additive and
   panic-free:
   - `generate_seed`, `keypair_from_seed`, `try_keypair` and
