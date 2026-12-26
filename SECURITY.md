@@ -109,6 +109,8 @@ Known, documented exceptions:
   parsers, the KMS HTTP codec and in-memory decrypt path, `sharing`
   (`Share::from_bytes`, `combine`), `pq_stream` decryption, the open paths of
   `pq_cascade` and the open paths of `pq_multi`. Not every parser has a
-  target: the `cgv2-compat` `protocol` header/envelope parsers and the signature and
-  key newtypes have none. CI only compiles the targets; no fuzzing campaign
+  target. Among those without one are the `cgv2-compat` `protocol`
+  header/envelope parsers, the signature and key newtypes and the HTTP route
+  parser of `crypt_guard_hyper` (`route::parse`); this list of gaps is not
+  claimed to be complete. CI only compiles the targets; no fuzzing campaign
   with a recorded duration is claimed.
