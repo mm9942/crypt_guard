@@ -53,3 +53,31 @@ path = "fuzz_targets/rfc9180_keys.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "sharing_shares"
+path = "fuzz_targets/sharing_shares.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "pq_stream_decrypt"
+path = "fuzz_targets/pq_stream_decrypt.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "pq_cascade_open"
+path = "fuzz_targets/pq_cascade_open.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "pq_multi_open"
+path = "fuzz_targets/pq_multi_open.rs"
+test = false
+doc = false
+bench = false

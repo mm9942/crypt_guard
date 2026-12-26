@@ -148,6 +148,14 @@ crypt_guard = {{ path = "{}", default-features = false }}
         ),
     )
     .expect("compile-check manifest must be written");
+    // The fixture is a separate workspace: seed it with the repository
+    // lockfile so the offline check resolves the same dependency versions
+    // as the repository build (a fresh resolution can hit yanked releases).
+    fs::copy(
+        manifest_dir.join("Cargo.lock"),
+        crate_dir.join("Cargo.lock"),
+    )
+    .expect("compile-check lockfile must be seeded");
 
     let output = Command::new("cargo")
         .args(["check", "--offline", "--quiet"])

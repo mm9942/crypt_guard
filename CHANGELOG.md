@@ -105,6 +105,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 - Documented limitation (see `SECURITY.md`): `aes-gcm-siv`'s POLYVAL sub-keys
   of the AES-256-GCM-SIV layer are not reliably wiped from freed memory
   (upstream `polyval` 0.6.2); the root key and the layer keys are unaffected.
+- Fuzz targets for the new parsers and open paths (`fuzz/`):
+  `sharing_shares` (`Share::from_bytes`, `combine`, commitments),
+  `pq_stream_decrypt` (arbitrary chunks, round trip, tampering),
+  `pq_cascade_open` (`open_random`, `open`/`open_once` and in-place variants,
+  `open_envelope`) and `pq_multi_open` (`open_multi`, `open_multi_cascade`
+  with arbitrary and patched wraps). They are compiled by the fuzz check; no
+  fuzzing campaign is recorded.
+- Known-answer test for `pq_hpke::RecipientPublicKey::fingerprint` for all six
+  PQ HPKE KEMs (`tests/ml_dsa_seed_context.rs`): the public keys come from the
+  pinned draft-05 vectors, the expected values from Python `hashlib`.
 
 ### Changed
 - **ZIP API compatibility:** With `zip` or `legacy-pqclean`, the ZIP 9
@@ -117,6 +127,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
   keys or shares is wiped on drop.
 - `tests/ml_dsa_seed_context.rs` is gated on `ml-dsa-backend`, so the
   `legacy-pqclean` lane (no default features) builds again.
+- `crypt_guard_core` no longer declares the unused direct `generic-array` 1.x
+  dependency; both lockfiles drop it.
+- `crates/core/tests/vectors/pq-cascade-kats.json`: only the descriptive
+  `source` field changed (it pointed to a document that is not part of this
+  repository); every vector is unchanged, the `SHA256SUMS` entry is updated.
+- Documentation matches the code: `SECURITY.md` describes the RNG path of
+  `pq_hpke::generate_recipient_seed` (`rand` 0.8 `OsRng::try_fill_bytes`,
+  error `InternalInvariant`, not `TryOsRng`) and lists which parsers have a
+  fuzz target and which do not, instead of claiming all of them; references
+  to a cipher-suite contract file outside this repository are reworded; the
+  KMS plan credits `DescribeLifecycle` and the semver gate to PR #25.
+
+### Fixed
+- The compile-fail fixture of `tests/hpke_pq_draft05_public.rs` starts from
+  the workspace `Cargo.lock` instead of resolving its dependencies from
+  scratch with `--offline`, which broke as soon as a cached release was
+  yanked.
 
 ### Security
 - Dependency updates driven by `cargo deny` (RustSec advisories):

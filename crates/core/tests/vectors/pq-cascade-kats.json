@@ -1,5 +1,5 @@
 {
- "source": "Reference model of Anhang A (docs/plans/cipher-suite-contract.md in the comnet repository), run with python3 -I; same text as crates/core/tests/vectors/pq_cascade_ref.py. Regenerate with that model; do not edit by hand.",
+ "source": "Reference model of Annex A (Anhang A) of the cipher-suite contract of the consuming messenger project, a design document kept outside this repository; run with python3 -I; same text as crates/core/tests/vectors/pq_cascade_ref.py. Regenerate with crates/core/tests/vectors/pq_cascade_kats_gen.py; do not edit by hand.",
  "contract_sections": [
   "2.2.3",
   "2.2.6",
