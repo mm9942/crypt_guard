@@ -372,13 +372,214 @@ well under 100 lines, compiled in CI. The crate README explains in plain
 language what the handshake proves, what must be pinned, what the parameters
 are for, and the limits from 2.4.
 
+### 3.9 Proof layouts over one TLS core
+
+Sections 3.3 to 3.5 describe one way to arrange the proof on the wire. A
+second arrangement is needed (other framing, other message order, other
+transcript). The two differ in too many places for one type with switches, so
+the crate is split into a shared core and exchangeable layouts:
+
+- **Core** (shared, no layout knowledge): the rustls configuration of 3.1,
+  the post-handshake checks, exporter derivation, the deadline, orderly
+  closing, the carriers of 3.2, ML-DSA-65 signing and verification.
+- **Layout A, "responder-first, length-prefixed"**: 3.3 to 3.5 unchanged.
+- **Layout B, "initiator-first, fixed-width"**: this section.
+
+Each layout has its own profile type, its own sans-IO state machine and its
+own channel type; a program picks one layout at compile time by the types it
+uses. Nothing is negotiated between layouts: the ALPN value differs per
+program, so two layouts never meet on one connection.
+
+Layout B is specified here with neutral names. Its labels, contexts and ALPN
+are parameters of the embedding program; the repository ships example values
+only.
+
+**Roles and modes.** The side that opened the connection is the *caller*
+(TLS client), the other the *callee* (TLS server). Two modes share one ALPN:
+*member* (1): both sides hold a device key and belong to the same group;
+*join* (2): the caller holds no accepted key yet, only an invitation.
+
+**Parameters (`GroupProfile`).**
+
+| Parameter | Meaning | Enforced by the library |
+|---|---|---|
+| `alpn` | ALPN identifier; carries the protocol version | exactly one, 1 to 255 bytes |
+| `member_exporter_label`, `join_exporter_label` | RFC 8446 exporter labels, one per mode; context absent, 32 bytes output | 1 to 249 bytes, different from each other; prefix `EXPORTER-` recommended |
+| `signature_domain` | prefix of every signed message | non-empty, ends with a zero byte, no other zero byte |
+| `device_id_context` | BLAKE3 `derive_key` context for device identifiers | non-empty, valid UTF-8 |
+| `protocol_version` | u16 inside the transcript | exact match by construction (a different value makes signatures fail) |
+
+Values both sides know beforehand and that never travel: `group_id` (32
+bytes) and, in join mode, the invitation: `invitation_id` (32 bytes, a bearer
+secret), the inviter's device identifier and the group identifier.
+
+**Identifiers.** `device_id = BLAKE3.derive_key(device_id_context, public_key)`
+over the raw 1952-byte ML-DSA-65 public key, 32 bytes. A public key of only
+zero bytes is refused. BLAKE3 comes from the `blake3` crate (pure Rust); it
+is the first use of BLAKE3 in the workspace and is also what section 5 uses.
+
+**Frame.** `u32 BE payload_length ‖ u8 kind ‖ payload`; the length counts the
+payload only, the header is 5 bytes. The length is checked against the cap of
+the expected kind before the payload is read, and at most 4 KiB are allocated
+before bytes actually arrive. A wrong kind or a wrong length is a format
+error. No reader buffers past a frame.
+
+| Kind | Sender | Payload | Length |
+|---|---|---|---|
+| 1 | caller | `u8 mode ‖ caller_random[32]` | 33 |
+| 2 | callee | `callee_random[32]` | 32 |
+| 3 (member) | caller | `expected_callee_id[32] ‖ public_key[1952] ‖ signature[3309]` | 5293 |
+| 3 (join) | caller | `HMAC-SHA-256 tag[32]` | 32 |
+| 4 | callee | `public_key[1952] ‖ signature[3309]` | 5261 |
+| 5 (join) | caller | opaque request | 0 to 8192 |
+| 6 (join) | callee | opaque response | 0 to 327680 |
+
+Kinds 1 to 4 have exactly the listed length. A kind 3 tag in join mode that
+is shorter than 32 bytes counts as "not invited", not as a format error.
+
+**Transcript** (fixed width, no length fields, big-endian):
+
+```
+version u16 ‖ mode u8 ‖ role u8 (1 caller, 2 callee) ‖ group_id[32]
+‖ caller_random[32] ‖ callee_random[32]
+‖ ( 01 ‖ caller_id[32] )  member mode   |   00  join mode
+‖ callee_id[32] ‖ exporter[32]
+```
+
+197 bytes in member mode, 165 in join mode. `exporter` is the value for the
+mode named in kind 1; both values are derived right after the TLS handshake.
+
+**Signature.** ML-DSA-65, empty FIPS 204 context, over
+`signature_domain ‖ transcript`. One domain serves both roles and both modes;
+role and mode are fields of the transcript. **Join tag.**
+`HMAC-SHA-256(key = invitation_id, message = transcript)` with role 1, without
+the signature domain, with `callee_id` = the inviter's identifier.
+
+**Flow.**
+
+```
+member:  1 C→S   2 S→C   3 C→S (id, key, signature)   4 S→C (key, signature)   then application frames
+join:    1 C→S   2 S→C   3 C→S (tag)                  4 S→C (key, signature)   5 C→S request   6 S→C response   close
+```
+
+In member mode application data follows kind 4 immediately, in the same
+frame format, with a kind byte chosen by the application and a payload of at
+most 327680 bytes. There is no further confirmation message.
+
+**Checks, in this order** (the order is part of the behaviour and is not
+rearranged):
+
+- Caller, before connecting: the expected callee is not the caller itself.
+- Callee on kind 3, member mode: (a) parse, refuse an all-zero key, derive
+  the caller identifier from the key; (b) verify the signature over the
+  transcript built with the *transmitted* expected callee identifier;
+  (c) refuse a caller that is the callee itself; (d) ask the membership
+  callback whether this identifier belongs to the group; (e) send kind 4,
+  signed over the transcript with the callee's *own* identifier; (f) only
+  then compare the transmitted expected identifier with the own one and
+  close if they differ. So only a proven member learns that it reached
+  another device of the group, and it learns it from a signed answer.
+- Callee on kind 3, join mode: compare the tag in constant time with the tag
+  computed for each open invitation; on a match send kind 4 (transcript with
+  `00`), then read kind 5. The library computes all candidates before it
+  decides, so timing does not depend on which invitation matched; the number
+  of open invitations per call is capped by the caller of the API.
+- Caller on kind 4: first the identifier derived from the received key equals
+  the expected one (join: the inviter's), then the signature with role 2.
+
+**Join request and response.** Kinds 5 and 6 are opaque to the library. The
+application binds its request to the channel itself; the API hands out the
+callee random and the join exporter value for that. After writing kind 6 the
+callee sends close_notify and waits for the peer's orderly end, which counts
+as the receipt. The caller sends close_notify only after it has read kind 6
+completely and then waits at most 2 s for the peer's end. A refusal is
+close_notify without kind 6.
+
+**Deadlines and endings.** The layer has no built-in timeouts. The caller of
+the API passes one deadline for the whole setup including TLS (callee in join
+mode: including kind 5). Request and response have their own deadline. On
+every failure except an expired deadline the side sends close_notify (at most
+2 s for that) and gives no reason; on an expired deadline the stream is
+dropped. While a setup frame is awaited, a clean end at a frame boundary is
+reported as "rejected", an end inside a frame as "torn". close_notify is
+written and flushed, but the underlying stream is not half-closed (on some
+carriers, Tor streams among them, reading stops working after a half-close).
+After a failed TLS handshake the pending alert is flushed before the stream
+is dropped.
+
+**No clock and no replay store.** Layout B carries no timestamps. A recorded
+proof cannot be replayed because the exporter value belongs to one TLS
+session and both sides add fresh random values.
+
+**Security notes specific to layout B** (arguments, not proofs; no external
+review):
+
+- The relay argument of 3.3 applies unchanged: every signature and the join
+  tag cover the exporter of the session they were made on.
+- The caller reveals its public key (and so its identifier) and the expected
+  callee identifier inside TLS before the callee has proved anything. An
+  active attacker who terminates TLS learns them; it cannot reuse the
+  signature on another session.
+- The callee signs only after the caller's signature verified and membership
+  was confirmed (member), or after a valid invitation tag (join). An
+  unauthenticated peer therefore cannot make the callee sign, unlike
+  layout A.
+- `group_id` is signed but never sent: a signature made for one group is
+  useless in another even with the same device key.
+- The invitation identifier is a bearer secret: whoever knows it can start a
+  join exchange with the inviter. It must come from a CSPRNG and must not be
+  used as a key for anything whose message could be mistaken for a 165-byte
+  transcript; the tag has no domain prefix of its own. In join mode the
+  callee does not learn who the caller is from this layer; what the request
+  means and whether it is accepted is the application's decision.
+- The same device key signs other messages outside this layer under other
+  prefixes. This is safe only if every prefix ends with a zero byte and
+  contains no other, so that none is a prefix of another. The library
+  enforces this for its own `signature_domain`; it cannot enforce it for
+  signatures made elsewhere. The crate's signer for layout B signs nothing
+  but transcripts it built itself.
+- Member mode gives the same pinning question as layout A a different
+  answer: there is no table of identifiers to keys. The identifier *is* the
+  hash of the key, and trust comes from the membership callback.
+
+**API sketch** (names may still change):
+
+```rust
+let profile = GroupProfile::builder().alpn(..).member_exporter_label(..).join_exporter_label(..)
+    .signature_domain(..).device_id_context(..).protocol_version(1).build()?;
+// member
+let ch = callerfirst::call_member(stream, &profile, &group_id, &device_key, expected, deadline)?;
+match callerfirst::answer(stream, &profile, &group_id, &device_key, &membership, &invitations, deadline)? {
+    Answered::Member(ch) => { /* ch.peer(), ch.send(kind, bytes), ch.recv() */ }
+    Answered::Join(req)  => { /* req.request(), req.binding(), req.respond(bytes) or req.refuse() */ }
+}
+// join
+let j = callerfirst::call_join(stream, &profile, &invitation, deadline)?;
+let response = j.request(bytes /* bound by the application to j.binding() */, deadline)?;
+```
+
+**Tests and vectors.** Encodings and transcripts are pure functions of their
+inputs and get fixed vectors with neutral example parameters, produced by an
+independent script as in 3.6. For a byte-for-byte comparison against an
+existing implementation, random values and the exporter value must be
+supplied from outside. That is not part of the normal API: it sits behind
+the cargo feature `test-hooks` (off by default, named in the documentation as
+unfit for production, meant for `dev-dependencies`) and consists of the
+state machine constructors that take both random values and the exporter
+values as arguments. A build with the feature enabled still performs every
+check. Negative tests as in 3.6, plus: wrong expected identifier (callee
+answers, then closes; caller reports the mismatch), self-call, non-member,
+unknown invitation, short tag, wrong mode byte, each wrong length, end at
+and inside a frame, deadline expiry, refusal, receipt by close_notify.
+
 ## 4. Open points for the maintainer
 
-1. The message layout in 3.3 is fixed; labels, domains, version and limits
-   are parameters. Programs whose existing handshake uses the same layout
-   with other constants stay byte-compatible. A program whose layout differs
-   (other field order, other framing) would need a second layout variant,
-   which is possible but is not built on speculation.
+1. Two proof layouts exist (3.3 and 3.9); labels, domains, version and, for
+   layout A, limits are parameters. Programs whose existing handshake uses
+   one of the two layouts with other constants stay byte-compatible. Byte
+   equality with an existing program is shown only by that program's own
+   vectors and a run of old against new; this repository cannot show it for
+   programs it does not contain.
 2. Whether and when the three crates are published and get facade features
    (see the note at the top).
 3. The planned key service (`docs/plans/crypt-guard-kms-contract.md`, mTLS
